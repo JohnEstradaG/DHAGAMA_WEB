@@ -1,0 +1,155 @@
+<a routerLink="/bills" class="mb-2 inline-flex items-center gap-1 text-sm font-semibold text-brand-orange-dark no-underline hover:underline">
+  <mat-icon class="!size-5 !text-xl">arrow_back</mat-icon>
+  Facturas
+</a>
+
+@if (bill(); as b) {
+  <app-page-header [title]="'Factura ' + b.invoiceNumber" [subtitle]="b.clientName + ' · ' + billingLabel[b.billingType]">
+    @if (!cancelled()) {
+      <button mat-stroked-button type="button" (click)="edit()">
+        <mat-icon>edit</mat-icon>
+        Editar
+      </button>
+    }
+    @if (editable() && b.travelsCount > 0) {
+      <button mat-stroked-button type="button" (click)="markDue()">
+        <mat-icon>schedule_send</mat-icon>
+        Marcar por vencer
+      </button>
+    }
+    @if (canPay()) {
+      <button mat-flat-button type="button" (click)="addPayment()">
+        <mat-icon>payments</mat-icon>
+        Registrar abono
+      </button>
+    }
+    @if (!cancelled() && b.payments?.length === 0) {
+      <button mat-button type="button" (click)="cancel()">
+        <mat-icon>cancel</mat-icon>
+        Cancelar factura
+      </button>
+    }
+  </app-page-header>
+
+  <div class="mb-4 flex flex-wrap items-center gap-3">
+    <app-badge [tone]="status().tone">{{ status().label }}</app-badge>
+    <span class="text-sm text-on-surface-variant">Factura del {{ formatDate(b.invoiceDate) }}</span>
+    @if (b.counterReceiptDate) {
+      <span class="text-sm text-on-surface-variant">· Contra-recibo {{ formatDate(b.counterReceiptDate) }}</span>
+    }
+    @if (b.week) {
+      <span class="text-sm text-on-surface-variant">· Semana {{ b.week }}</span>
+    }
+  </div>
+
+  <div class="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <app-stat-card label="Total de la factura" [value]="money(b.total)" icon="receipt_long" tone="orange" [detail]="b.travelsCount + ' viajes'" />
+    <app-stat-card label="Abonado" [value]="money(b.paid)" icon="savings" tone="green" />
+    <app-stat-card label="Saldo pendiente" [value]="money(b.balance)" icon="account_balance_wallet" [tone]="b.balance > 0 ? 'amber' : 'green'" [valueTone]="b.balance > 0 ? 'amber' : 'green'" />
+    <app-stat-card
+      label="Fecha de pago"
+      [value]="formatDate(b.paymentDate)"
+      icon="event"
+      tone="blue"
+      [detail]="cancelled() || b.idStatus === 4 ? null : b.daysToDue > 0 ? 'Faltan ' + b.daysToDue + ' días' : 'Vence hoy o ya venció'"
+    />
+  </div>
+
+  <section class="mb-8">
+    <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+      <h2 class="m-0 text-lg font-bold">Viajes de la factura</h2>
+      @if (editable()) {
+        <button mat-stroked-button type="button" (click)="addTravels()">
+          <mat-icon>add</mat-icon>
+          Agregar viajes
+        </button>
+      }
+    </div>
+    @if (!editable() && !cancelled() && b.travelsCount > 0) {
+      <p class="mt-0 mb-2 text-sm text-on-surface-variant">Esta factura ya no está en estado Creada: no se agregan ni se quitan viajes.</p>
+    }
+    <div class="overflow-x-auto rounded-xl border border-outline-variant bg-surface-container-lowest">
+      <table class="w-full text-sm">
+        <thead class="bg-surface-container text-left text-xs text-on-surface-variant">
+          <tr>
+            <th class="px-3 py-2">Viaje</th>
+            <th class="px-3 py-2">Entrega</th>
+            <th class="px-3 py-2">Unidad</th>
+            <th class="px-3 py-2">Destino</th>
+            <th class="px-3 py-2">Operador</th>
+            <th class="px-3 py-2 text-right">Total</th>
+            @if (editable()) {
+              <th class="px-3 py-2"></th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (travel of b.travels; track travel.id) {
+            <tr class="border-t border-outline-variant">
+              <td class="px-3 py-2 font-semibold">#{{ travel.id }}<span class="block text-xs font-normal text-on-surface-variant">Folio {{ travel.invoiceFolio }}</span></td>
+              <td class="px-3 py-2 whitespace-nowrap">{{ formatDate(travel.deliveryDate) }}</td>
+              <td class="px-3 py-2">{{ travel.unitPlates }}</td>
+              <td class="px-3 py-2">{{ travel.deliveryDestinationName }}</td>
+              <td class="px-3 py-2">{{ travel.operatorName }}</td>
+              <td class="px-3 py-2 text-right font-semibold tabular-nums">{{ money(travel.total) }}</td>
+              @if (editable()) {
+                <td class="px-3 py-1 text-right">
+                  <button mat-icon-button type="button" matTooltip="Quitar de la factura" aria-label="Quitar viaje" (click)="removeTravel(travel.id)">
+                    <mat-icon>remove_circle_outline</mat-icon>
+                  </button>
+                </td>
+              }
+            </tr>
+          } @empty {
+            <tr>
+              <td class="px-3 py-8 text-center text-on-surface-variant" [attr.colspan]="editable() ? 7 : 6">
+                {{ cancelled() ? 'La factura se canceló y sus viajes se liberaron.' : 'Todavía no tiene viajes. Agrega viajes foliados de este cliente.' }}
+              </td>
+            </tr>
+          }
+        </tbody>
+        @if (b.travels?.length) {
+          <tfoot>
+            <tr class="border-t-2 border-outline-variant font-bold">
+              <td class="px-3 py-2" colspan="5">Total</td>
+              <td class="px-3 py-2 text-right tabular-nums">{{ money(b.total) }}</td>
+              @if (editable()) {
+                <td></td>
+              }
+            </tr>
+          </tfoot>
+        }
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="mt-0 mb-2 text-lg font-bold">Abonos</h2>
+    <div class="overflow-x-auto rounded-xl border border-outline-variant bg-surface-container-lowest">
+      <table class="w-full text-sm">
+        <thead class="bg-surface-container text-left text-xs text-on-surface-variant">
+          <tr>
+            <th class="px-3 py-2">Fecha</th>
+            <th class="px-3 py-2 text-right">Monto</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (payment of b.payments; track payment.id) {
+            <tr class="border-t border-outline-variant">
+              <td class="px-3 py-2">{{ formatDateTime(payment.paidAt) }}</td>
+              <td class="px-3 py-2 text-right tabular-nums">{{ money(payment.amount) }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td class="px-3 py-6 text-center text-on-surface-variant" colspan="2">Todavía no hay abonos.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+} @else if (notFound()) {
+  <p class="text-on-surface-variant">La factura no existe.</p>
+} @else if (loading()) {
+  <p class="text-on-surface-variant">Cargando...</p>
+}

@@ -1,0 +1,56 @@
+// Tema de Angular Material. Los estilos de pantallas van con clases de Tailwind (src/tailwind.css).
+@use '@angular/material' as mat;
+
+html {
+  color-scheme: light;
+
+  @include mat.theme(
+    (
+      color: (
+        primary: mat.$orange-palette,
+        tertiary: mat.$green-palette,
+      ),
+      typography: Montserrat,
+      density: 0,
+    )
+  );
+
+  // Naranja de la marca (logo de Dhagama Transportes). Los botones llevan texto blanco en negritas.
+  @include mat.theme-overrides(
+    (
+      primary: #f26722,
+      on-primary: #ffffff,
+      primary-container: #ffe3d3,
+      on-primary-container: #5a2000,
+    )
+  );
+
+  // La página usa el color "surface" y las tarjetas, tablas y barras van en blanco (surface-container-lowest).
+  @include mat.toolbar-overrides(
+    (
+      container-background-color: var(--mat-sys-surface-container-lowest),
+    )
+  );
+  @include mat.table-overrides(
+    (
+      background-color: transparent,
+    )
+  );
+  @include mat.paginator-overrides(
+    (
+      container-background-color: transparent,
+    )
+  );
+  @include mat.sidenav-overrides(
+    (
+      container-background-color: var(--mat-sys-surface-container-lowest),
+      container-shape: 0,
+    )
+  );
+  // Cada diálogo define su ancho al abrirse; el límite queda en el ancho de la pantalla.
+  @include mat.dialog-overrides(
+    (
+      container-max-width: 95vw,
+    )
+  );
+}

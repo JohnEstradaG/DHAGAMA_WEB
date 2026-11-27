@@ -1,0 +1,123 @@
+<app-page-header title="Accesos" subtitle="Historial de inicios y cierres de sesión, con los intentos fallidos.">
+  <button mat-stroked-button type="button" (click)="refresh()">
+    <mat-icon>refresh</mat-icon>
+    Actualizar
+  </button>
+</app-page-header>
+
+<div class="flex flex-wrap gap-x-3">
+  <mat-form-field appearance="outline" class="flex-[1_1_280px]">
+    <mat-label>Buscar por correo o IP</mat-label>
+    <input matInput [formControl]="searchControl" autocomplete="off" />
+    <mat-icon matSuffix>search</mat-icon>
+  </mat-form-field>
+
+  <mat-form-field appearance="outline" class="w-full sm:w-64">
+    <mat-label>Evento</mat-label>
+    <mat-select [formControl]="eventControl">
+      <mat-option value="">Todos</mat-option>
+      @for (item of events; track item[0]) {
+        <mat-option [value]="item[0]">{{ item[1] }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+</div>
+
+<!-- Celular y tablet vertical: tarjetas -->
+<div class="lg:hidden">
+  <ul class="m-0 grid list-none gap-3 p-0 transition-opacity md:grid-cols-2" [class.opacity-60]="loading()">
+    @for (row of rows(); track row.id) {
+      <li class="rounded-xl border border-outline-variant bg-surface-container-lowest p-4">
+        <div class="flex items-center justify-between gap-2">
+          <app-badge [tone]="tone(row.event)">{{ label(row.event) }}</app-badge>
+          <span class="text-xs text-on-surface-variant tabular-nums">{{ row.createdAt | date: 'dd/MM/yyyy HH:mm' }}</span>
+        </div>
+        @if (row.userName) {
+          <p class="m-0 mt-2 font-medium">{{ row.userName }}</p>
+        }
+        <p class="m-0 truncate text-sm text-on-surface-variant" [class.mt-2]="!row.userName">{{ row.email }}</p>
+        <p class="m-0 mt-1 inline-flex items-center gap-1 text-xs text-on-surface-variant">
+          <mat-icon class="!size-4 !text-base">{{ row.client === 'mobile' ? 'smartphone' : 'computer' }}</mat-icon>
+          {{ row.client === 'mobile' ? 'App' : 'Web' }} · {{ row.ip || 'sin IP' }}
+        </p>
+      </li>
+    } @empty {
+      <li class="col-span-full rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-10 text-center text-on-surface-variant">
+        {{ loading() ? 'Cargando...' : 'No hay registros' }}
+      </li>
+    }
+  </ul>
+
+  <mat-paginator
+    class="mt-2 rounded-xl"
+    [length]="total()"
+    [pageIndex]="page()"
+    [pageSize]="size()"
+    [hidePageSize]="true"
+    (page)="onPage($event)"
+  />
+</div>
+
+<!-- Tablet horizontal y computadora: tabla -->
+<div class="overflow-hidden rounded-xl border border-outline-variant bg-surface-container-lowest max-lg:hidden">
+  <div class="overflow-x-auto transition-opacity" [class.opacity-60]="loading()">
+    <table mat-table [dataSource]="rows()" class="w-full">
+      <ng-container matColumnDef="date">
+        <th mat-header-cell *matHeaderCellDef>Fecha</th>
+        <td mat-cell *matCellDef="let row" class="whitespace-nowrap">{{ row.createdAt | date: 'dd/MM/yyyy HH:mm:ss' }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="event">
+        <th mat-header-cell *matHeaderCellDef>Evento</th>
+        <td mat-cell *matCellDef="let row">
+          <app-badge [tone]="tone(row.event)">{{ label(row.event) }}</app-badge>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="user">
+        <th mat-header-cell *matHeaderCellDef>Usuario</th>
+        <td mat-cell *matCellDef="let row">
+          <div class="flex flex-col">
+            @if (row.userName) {
+              <strong>{{ row.userName }}</strong>
+            }
+            <span class="text-sm text-on-surface-variant">{{ row.email }}</span>
+          </div>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="client">
+        <th mat-header-cell *matHeaderCellDef>Origen</th>
+        <td mat-cell *matCellDef="let row" class="whitespace-nowrap">
+          <span class="inline-flex items-center gap-1" [matTooltip]="row.userAgent || 'Sin información del dispositivo'">
+            <mat-icon class="!size-[18px] !text-[18px]">{{ row.client === 'mobile' ? 'smartphone' : 'computer' }}</mat-icon>
+            {{ row.client === 'mobile' ? 'App' : 'Web' }}
+          </span>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="ip">
+        <th mat-header-cell *matHeaderCellDef>IP</th>
+        <td mat-cell *matCellDef="let row">{{ row.ip || '-' }}</td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr mat-row *matRowDef="let row; columns: columns"></tr>
+
+      <tr class="mat-row" *matNoDataRow>
+        <td class="px-4 py-8 text-center text-on-surface-variant" [attr.colspan]="columns.length">
+          {{ loading() ? 'Cargando...' : 'No hay registros' }}
+        </td>
+      </tr>
+    </table>
+  </div>
+
+  <mat-paginator
+    [length]="total()"
+    [pageIndex]="page()"
+    [pageSize]="size()"
+    [pageSizeOptions]="[20, 50, 100]"
+    (page)="onPage($event)"
+    showFirstLastButtons
+  />
+</div>

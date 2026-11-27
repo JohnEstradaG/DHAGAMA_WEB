@@ -1,0 +1,75 @@
+@import 'tailwindcss';
+
+/*
+ * Colores de Tailwind tomados del tema de Angular Material (variables --mat-sys-*).
+ * Así `bg-primary`, `text-on-surface-variant`, `border-outline-variant`, etc. usan
+ * los mismos colores que los componentes de Material.
+ *
+ * Los estilos de Material no están en capas (@layer) y los de Tailwind sí: Material
+ * siempre gana. Para cambiar un componente de Material usa sus tokens (mat.*-overrides
+ * en styles.scss), no clases de Tailwind sobre sus partes internas.
+ */
+@theme inline {
+  --font-sans: Montserrat, Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --color-primary: var(--mat-sys-primary);
+  --color-on-primary: var(--mat-sys-on-primary);
+  --color-primary-container: var(--mat-sys-primary-container);
+  --color-on-primary-container: var(--mat-sys-on-primary-container);
+  --color-tertiary: var(--mat-sys-tertiary);
+  --color-tertiary-container: var(--mat-sys-tertiary-container);
+  --color-on-tertiary-container: var(--mat-sys-on-tertiary-container);
+  --color-surface: var(--mat-sys-surface);
+  --color-surface-dim: var(--mat-sys-surface-dim);
+  --color-surface-container-lowest: var(--mat-sys-surface-container-lowest);
+  --color-surface-container-low: var(--mat-sys-surface-container-low);
+  --color-surface-container: var(--mat-sys-surface-container);
+  --color-surface-container-high: var(--mat-sys-surface-container-high);
+  --color-on-surface: var(--mat-sys-on-surface);
+  --color-on-surface-variant: var(--mat-sys-on-surface-variant);
+  --color-outline: var(--mat-sys-outline);
+  --color-outline-variant: var(--mat-sys-outline-variant);
+  --color-error: var(--mat-sys-error);
+  --color-on-error: var(--mat-sys-on-error);
+  --color-error-container: var(--mat-sys-error-container);
+  --color-on-error-container: var(--mat-sys-on-error-container);
+}
+
+/* Colores de la marca (logo de Dhagama Transportes y app anterior). */
+@theme {
+  --color-brand-orange: #f26722;
+  --color-brand-orange-dark: #b84a0f;
+  --color-brand-orange-soft: #fff0e6;
+  --color-brand-black: #111111;
+  --color-brand-gray: #b3b5b8;
+  --color-brand-green: #8bc34a;
+  --color-brand-green-dark: #33691e;
+}
+
+/*
+ * Tonos con significado, para estados y montos.
+ *   orange: marca y acento · green: dinero que entra, pagado, correcto · blue: información, facturado
+ *   amber: atención, por vencer · red: error, vencido, cancelado · violet: otros · navy: neutro oscuro
+ */
+@theme {
+  --color-tone-navy-soft: #e6e8ec;
+  --color-tone-navy-ink: #1f2933;
+  --color-tone-orange-soft: #ffe8d9;
+  --color-tone-orange-ink: #9a3c05;
+  --color-tone-green-soft: #e3f2d1;
+  --color-tone-green-ink: #33691e;
+  --color-tone-blue-soft: #dbeafe;
+  --color-tone-blue-ink: #1e40af;
+  --color-tone-violet-soft: #ede9fe;
+  --color-tone-violet-ink: #5b21b6;
+  --color-tone-amber-soft: #fef3c7;
+  --color-tone-amber-ink: #92400e;
+  --color-tone-red-soft: #fee2e2;
+  --color-tone-red-ink: #991b1b;
+}
+
+/* Impresión de reportes: márgenes de la hoja. */
+@media print {
+  @page {
+    margin: 10mm;
+  }
+}

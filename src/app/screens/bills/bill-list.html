@@ -1,0 +1,174 @@
+<app-page-header
+  [title]="report ? 'Reporte de facturas' : 'Facturas'"
+  [subtitle]="report ? 'Consulta y exporta las facturas por cliente, estado, semana y fechas.' : 'Facturas a clientes, con sus viajes y abonos.'"
+>
+  @if (report) {
+    <button mat-stroked-button type="button" (click)="exportCsv()" [disabled]="exporting() || total() === 0 || rangeInvalid()">
+      <mat-icon>download</mat-icon>
+      Exportar CSV
+    </button>
+  } @else {
+    <button mat-flat-button type="button" (click)="openForm()">
+      <mat-icon>add</mat-icon>
+      Nueva factura
+    </button>
+  }
+</app-page-header>
+
+<form [formGroup]="filters" class="flex flex-wrap gap-x-3">
+  <mat-form-field appearance="outline" class="flex-[1_1_240px]">
+    <mat-label>Buscar por número, cliente o semana</mat-label>
+    <input matInput formControlName="search" autocomplete="off" />
+    <mat-icon matSuffix>search</mat-icon>
+  </mat-form-field>
+  <mat-form-field appearance="outline" class="w-full sm:w-52">
+    <mat-label>Cliente</mat-label>
+    <mat-select formControlName="idClient">
+      <mat-option [value]="0">Todos</mat-option>
+      @for (client of clients(); track client.id) {
+        <mat-option [value]="client.id">{{ client.name }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+  <mat-form-field appearance="outline" class="w-full sm:w-44">
+    <mat-label>Estado</mat-label>
+    <mat-select formControlName="idStatus">
+      <mat-option [value]="0">Todos</mat-option>
+      @for (s of statuses; track s.id) {
+        <mat-option [value]="s.id">{{ s.label }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+  <mat-form-field appearance="outline" class="w-full sm:w-36">
+    <mat-label>Semana</mat-label>
+    <input matInput formControlName="week" autocomplete="off" />
+  </mat-form-field>
+  @if (report) {
+    <mat-form-field appearance="outline" class="w-full sm:w-44">
+      <mat-label>Factura desde</mat-label>
+      <input matInput type="date" formControlName="from" />
+    </mat-form-field>
+    <mat-form-field appearance="outline" class="w-full sm:w-44">
+      <mat-label>Factura hasta</mat-label>
+      <input matInput type="date" formControlName="to" />
+      @if (rangeInvalid()) {
+        <mat-error>La fecha inicial no puede ser posterior a la final</mat-error>
+      }
+    </mat-form-field>
+    <button mat-button type="button" class="mb-5 self-center" (click)="clearFilters()">
+      <mat-icon>filter_alt_off</mat-icon>
+      Quitar filtros
+    </button>
+  }
+</form>
+
+@if (report) {
+  <div class="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <app-stat-card label="Facturas" [value]="total().toString()" icon="receipt_long" tone="orange" />
+    <app-stat-card label="Total facturado" [value]="money(sums().total)" icon="request_quote" tone="blue" />
+    <app-stat-card label="Abonado" [value]="money(sums().paid)" icon="savings" tone="green" valueTone="green" />
+    <app-stat-card label="Saldo pendiente" [value]="money(sums().balance)" icon="account_balance_wallet" tone="amber" valueTone="amber" />
+  </div>
+}
+
+<!-- Celular y tablet vertical: tarjetas -->
+<div class="lg:hidden">
+  <ul class="m-0 grid list-none gap-3 p-0 transition-opacity md:grid-cols-2" [class.opacity-60]="loading()">
+    @for (bill of bills(); track bill.id) {
+      <li>
+        <a [routerLink]="['/bills', bill.id]" class="block rounded-xl border border-outline-variant bg-surface-container-lowest p-4 text-inherit no-underline">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <p class="m-0 font-semibold">{{ bill.invoiceNumber }}</p>
+              <p class="m-0 truncate text-sm text-on-surface-variant">{{ bill.clientName }}</p>
+            </div>
+            <app-badge [tone]="status[bill.idStatus].tone">{{ status[bill.idStatus].label }}</app-badge>
+          </div>
+          <p class="m-0 mt-2 text-xs text-on-surface-variant">
+            {{ billingLabel[bill.billingType] }} · Pago {{ formatDate(bill.paymentDate) }}
+            @if (bill.week) {
+              · Semana {{ bill.week }}
+            }
+          </p>
+          <div class="mt-2 flex items-baseline justify-between">
+            <span class="text-lg font-bold tabular-nums">{{ money(bill.total) }}</span>
+            @if (bill.balance > 0) {
+              <span class="text-sm text-on-surface-variant">Saldo {{ money(bill.balance) }}</span>
+            }
+          </div>
+        </a>
+      </li>
+    } @empty {
+      <li class="col-span-full rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-10 text-center text-on-surface-variant">
+        {{ loading() ? 'Cargando...' : 'No se encontraron facturas' }}
+      </li>
+    }
+  </ul>
+  <mat-paginator class="mt-2 rounded-xl" [length]="total()" [pageIndex]="page()" [pageSize]="size()" [hidePageSize]="true" (page)="onPage($event)" />
+</div>
+
+<!-- Tablet horizontal y computadora: tabla -->
+<div class="overflow-hidden rounded-xl border border-outline-variant bg-surface-container-lowest max-lg:hidden">
+  <div class="overflow-x-auto transition-opacity" [class.opacity-60]="loading()">
+    <table mat-table [dataSource]="bills()" class="w-full">
+      <ng-container matColumnDef="invoiceNumber">
+        <th mat-header-cell *matHeaderCellDef>Factura</th>
+        <td mat-cell *matCellDef="let b">
+          <a [routerLink]="['/bills', b.id]" class="font-semibold text-brand-orange-dark no-underline hover:underline">{{ b.invoiceNumber }}</a>
+          @if (b.week) {
+            <span class="block text-xs text-on-surface-variant">Semana {{ b.week }}</span>
+          }
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="client">
+        <th mat-header-cell *matHeaderCellDef>Cliente</th>
+        <td mat-cell *matCellDef="let b">{{ b.clientName }}</td>
+      </ng-container>
+      <ng-container matColumnDef="type">
+        <th mat-header-cell *matHeaderCellDef>Tipo</th>
+        <td mat-cell *matCellDef="let b">{{ billingLabel[b.billingType] }}</td>
+      </ng-container>
+      <ng-container matColumnDef="invoiceDate">
+        <th mat-header-cell *matHeaderCellDef>Fecha</th>
+        <td mat-cell *matCellDef="let b" class="whitespace-nowrap">{{ formatDate(b.invoiceDate) }}</td>
+      </ng-container>
+      <ng-container matColumnDef="paymentDate">
+        <th mat-header-cell *matHeaderCellDef>Pago</th>
+        <td mat-cell *matCellDef="let b" class="whitespace-nowrap">{{ formatDate(b.paymentDate) }}</td>
+      </ng-container>
+      <ng-container matColumnDef="status">
+        <th mat-header-cell *matHeaderCellDef>Estado</th>
+        <td mat-cell *matCellDef="let b">
+          <app-badge [tone]="status[b.idStatus].tone">{{ status[b.idStatus].label }}</app-badge>
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="total">
+        <th mat-header-cell *matHeaderCellDef class="!text-right">Total</th>
+        <td mat-cell *matCellDef="let b" class="!text-right tabular-nums">{{ money(b.total) }}</td>
+      </ng-container>
+      <ng-container matColumnDef="paid">
+        <th mat-header-cell *matHeaderCellDef class="!text-right">Abonado</th>
+        <td mat-cell *matCellDef="let b" class="!text-right tabular-nums">{{ money(b.paid) }}</td>
+      </ng-container>
+      <ng-container matColumnDef="balance">
+        <th mat-header-cell *matHeaderCellDef class="!text-right">Saldo</th>
+        <td mat-cell *matCellDef="let b" class="!text-right font-semibold tabular-nums">{{ money(b.balance) }}</td>
+      </ng-container>
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr mat-row *matRowDef="let row; columns: columns"></tr>
+      <tr class="mat-row" *matNoDataRow>
+        <td class="px-4 py-8 text-center text-on-surface-variant" [attr.colspan]="columns.length">
+          {{ loading() ? 'Cargando...' : 'No se encontraron facturas' }}
+        </td>
+      </tr>
+    </table>
+  </div>
+  <mat-paginator
+    [length]="total()"
+    [pageIndex]="page()"
+    [pageSize]="size()"
+    [pageSizeOptions]="[10, 25, 50, 100]"
+    (page)="onPage($event)"
+    showFirstLastButtons
+  />
+</div>

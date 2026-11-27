@@ -1,0 +1,202 @@
+<app-page-header title="Usuarios" subtitle="Administra quién puede entrar al sistema y con qué permisos.">
+  <button mat-flat-button type="button" (click)="openForm(null)">
+    <mat-icon>person_add</mat-icon>
+    Nuevo usuario
+  </button>
+</app-page-header>
+
+<div class="flex flex-wrap gap-x-3">
+  <mat-form-field appearance="outline" class="flex-[1_1_280px]">
+    <mat-label>Buscar por nombre o correo</mat-label>
+    <input matInput [formControl]="searchControl" autocomplete="off" />
+    <mat-icon matSuffix>search</mat-icon>
+  </mat-form-field>
+
+  <mat-form-field appearance="outline" class="w-full sm:w-44">
+    <mat-label>Estado</mat-label>
+    <mat-select [formControl]="statusControl">
+      <mat-option [value]="0">Todos</mat-option>
+      <mat-option [value]="1">Activos</mat-option>
+      <mat-option [value]="2">Inactivos</mat-option>
+    </mat-select>
+  </mat-form-field>
+</div>
+
+<!-- Etiqueta de estado (la comparten la tabla y las tarjetas). -->
+<ng-template #statusBadge let-user>
+  @if (user.idStatus !== STATUS_ACTIVE) {
+    <app-badge>Inactivo</app-badge>
+  } @else if (user.pendingSetup) {
+    <app-badge
+      [tone]="invitationExpired(user) ? 'danger' : 'warning'"
+      [matTooltip]="invitationExpired(user) ? 'La invitación venció. Reenvíala.' : 'Aún no define su contraseña'"
+    >
+      {{ invitationExpired(user) ? 'Invitación vencida' : 'Pendiente de activar' }}
+    </app-badge>
+  } @else {
+    <app-badge tone="success">Activo</app-badge>
+  }
+</ng-template>
+
+<!-- Menú de acciones de un usuario (lo comparten la tabla y las tarjetas). -->
+<mat-menu #actions="matMenu" xPosition="before">
+  <ng-template matMenuContent let-user="user">
+    <button mat-menu-item type="button" (click)="openForm(user)">
+      <mat-icon>edit</mat-icon>
+      <span>Editar</span>
+    </button>
+    @if (!isSelf(user)) {
+      @if (user.idStatus === STATUS_ACTIVE) {
+        <button mat-menu-item type="button" (click)="sendAccessLink(user)">
+          <mat-icon>{{ user.pendingSetup ? 'forward_to_inbox' : 'lock_reset' }}</mat-icon>
+          <span>{{ user.pendingSetup ? 'Reenviar invitación' : 'Restablecer contraseña' }}</span>
+        </button>
+      }
+      <button mat-menu-item type="button" (click)="toggleStatus(user)">
+        <mat-icon>{{ user.idStatus === STATUS_ACTIVE ? 'person_off' : 'person_check' }}</mat-icon>
+        <span>{{ user.idStatus === STATUS_ACTIVE ? 'Desactivar' : 'Activar' }}</span>
+      </button>
+    }
+  </ng-template>
+</mat-menu>
+
+<!-- Celular y tablet vertical: tarjetas -->
+<div class="lg:hidden">
+  <ul class="m-0 grid list-none gap-3 p-0 transition-opacity md:grid-cols-2" [class.opacity-60]="loading()">
+    @for (user of users(); track user.id) {
+      <li class="rounded-xl border border-outline-variant bg-surface-container-lowest p-4">
+        <div class="flex items-start gap-2">
+          <div class="min-w-0 flex-1">
+            <p class="m-0 font-medium">
+              {{ user.name }}
+              @if (isSelf(user)) {
+                <span class="text-sm font-normal text-on-surface-variant">(tú)</span>
+              }
+            </p>
+            <p class="m-0 truncate text-sm text-on-surface-variant">{{ user.email }}</p>
+          </div>
+          <button
+            mat-icon-button
+            type="button"
+            class="-mt-2 -mr-2 shrink-0"
+            aria-label="Acciones del usuario"
+            [matMenuTriggerFor]="actions"
+            [matMenuTriggerData]="{ user }"
+          >
+            <mat-icon>more_vert</mat-icon>
+          </button>
+        </div>
+        <div class="mt-3 flex flex-wrap items-center gap-2">
+          <ng-container *ngTemplateOutlet="statusBadge; context: { $implicit: user }" />
+          <span class="text-sm text-on-surface-variant">{{ user.role }}</span>
+        </div>
+        <p class="m-0 mt-2 text-xs text-on-surface-variant">
+          Último acceso: {{ user.lastLoginAt ? (user.lastLoginAt | date: 'dd/MM/yyyy HH:mm') : 'nunca' }}
+        </p>
+      </li>
+    } @empty {
+      <li class="col-span-full rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-10 text-center text-on-surface-variant">
+        {{ loading() ? 'Cargando...' : 'No se encontraron usuarios' }}
+      </li>
+    }
+  </ul>
+
+  <mat-paginator
+    class="mt-2 rounded-xl"
+    [length]="total()"
+    [pageIndex]="page()"
+    [pageSize]="size()"
+    [hidePageSize]="true"
+    (page)="onPage($event)"
+  />
+</div>
+
+<!-- Tablet horizontal y computadora: tabla -->
+<div class="overflow-hidden rounded-xl border border-outline-variant bg-surface-container-lowest max-lg:hidden">
+  <div class="overflow-x-auto transition-opacity" [class.opacity-60]="loading()">
+    <table mat-table [dataSource]="users()" class="w-full">
+      <ng-container matColumnDef="name">
+        <th mat-header-cell *matHeaderCellDef>Nombre</th>
+        <td mat-cell *matCellDef="let user">
+          {{ user.name }}
+          @if (isSelf(user)) {
+            <span class="ml-1 text-sm text-on-surface-variant">(tú)</span>
+          }
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="email">
+        <th mat-header-cell *matHeaderCellDef>Correo</th>
+        <td mat-cell *matCellDef="let user">{{ user.email }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="role">
+        <th mat-header-cell *matHeaderCellDef>Rol</th>
+        <td mat-cell *matCellDef="let user">{{ user.role }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="status">
+        <th mat-header-cell *matHeaderCellDef>Estado</th>
+        <td mat-cell *matCellDef="let user">
+          <ng-container *ngTemplateOutlet="statusBadge; context: { $implicit: user }" />
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="lastLogin">
+        <th mat-header-cell *matHeaderCellDef>Último acceso</th>
+        <td mat-cell *matCellDef="let user">
+          {{ user.lastLoginAt ? (user.lastLoginAt | date: 'dd/MM/yyyy HH:mm') : 'Nunca' }}
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="actions">
+        <th mat-header-cell *matHeaderCellDef class="!text-right">Acciones</th>
+        <td mat-cell *matCellDef="let user" class="!text-right whitespace-nowrap">
+          <button mat-icon-button type="button" matTooltip="Editar" aria-label="Editar usuario" (click)="openForm(user)">
+            <mat-icon>edit</mat-icon>
+          </button>
+          @if (!isSelf(user)) {
+            @if (user.idStatus === STATUS_ACTIVE) {
+              <button
+                mat-icon-button
+                type="button"
+                [matTooltip]="user.pendingSetup ? 'Reenviar invitación' : 'Enviar enlace para restablecer contraseña'"
+                [attr.aria-label]="user.pendingSetup ? 'Reenviar invitación' : 'Restablecer contraseña'"
+                (click)="sendAccessLink(user)"
+              >
+                <mat-icon>{{ user.pendingSetup ? 'forward_to_inbox' : 'lock_reset' }}</mat-icon>
+              </button>
+            }
+            <button
+              mat-icon-button
+              type="button"
+              [matTooltip]="user.idStatus === STATUS_ACTIVE ? 'Desactivar' : 'Activar'"
+              [attr.aria-label]="user.idStatus === STATUS_ACTIVE ? 'Desactivar usuario' : 'Activar usuario'"
+              (click)="toggleStatus(user)"
+            >
+              <mat-icon>{{ user.idStatus === STATUS_ACTIVE ? 'person_off' : 'person_check' }}</mat-icon>
+            </button>
+          }
+        </td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr mat-row *matRowDef="let row; columns: columns"></tr>
+
+      <tr class="mat-row" *matNoDataRow>
+        <td class="px-4 py-8 text-center text-on-surface-variant" [attr.colspan]="columns.length">
+          {{ loading() ? 'Cargando...' : 'No se encontraron usuarios' }}
+        </td>
+      </tr>
+    </table>
+  </div>
+
+  <mat-paginator
+    [length]="total()"
+    [pageIndex]="page()"
+    [pageSize]="size()"
+    [pageSizeOptions]="[10, 25, 50]"
+    (page)="onPage($event)"
+    showFirstLastButtons
+  />
+</div>
