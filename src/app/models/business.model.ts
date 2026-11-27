@@ -50,7 +50,10 @@ export interface Unit {
   id: number;
   plates: string;
   brand: string | null;
+  model: string | null;
   loadCapacity: string | null;
+  color: string | null;
+  year: number | null;
   description: string | null;
   idUnitType: number;
   unitType: string;
